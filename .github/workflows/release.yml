@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v[0-9].[0-9].[0-9]"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Test
+        shell: powershell
+        run: |
+          dotnet test tests/PCMonitor.Tests
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cargo test --locked --manifest-path src/PCMonitor/Cargo.toml
+          exit $LASTEXITCODE
+      - name: Build installer and portable
+        shell: powershell
+        run: ./installer/build.ps1
+      - name: Try the final files
+        shell: powershell
+        run: ./tests/release/smoke.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: artifacts/release/
+          if-no-files-found: error
+
+  # The title is "PCMonitor X.Y.Z" and the description comes from CHANGELOG.md and release-install.md.
+  # It is left as a draft, to be checked and published by hand.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          (cd release && sha256sum --check SHA256SUMS)
+          # Fails when the tag and the project version differ.
+          files=("release/PCMonitor-$version-win-x64-setup.exe" "release/PCMonitor-$version-win-x64-portable.exe" release/SHA256SUMS)
+          ls "${files[@]}"
+          awk -v heading="## $version " 'index($0 " ", heading) == 1 { found = 1; next } /^## / { found = 0 } found' CHANGELOG.md | sed '/./,$!d' > notes.md
+          grep -q '^- ' notes.md
+          { echo; sed "s/X\.Y\.Z/$version/g" .github/release-install.md; } >> notes.md
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" --draft --verify-tag --title "PCMonitor $version" --notes-file notes.md

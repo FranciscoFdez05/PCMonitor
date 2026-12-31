@@ -1,0 +1,71 @@
+[package]
+name = "pcmonitor"
+version = "1.0.0"
+description = "Muestra el estado del PC en una web privada"
+authors = ["FranciscoFdez05"]
+edition = "2024"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "PCMonitor"
+path = "src/main.rs"
+
+[features]
+# One file with the sensor reader inside. See installer/build.ps1.
+portable = ["dep:flate2"]
+
+[dependencies]
+base64 = "0.22"
+flate2 = { version = "1", optional = true }
+rcgen = { version = "0.14", default-features = false, features = ["pem", "ring", "x509-parser"] }
+ring = "0.17"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+time = { version = "0.3", features = ["local-offset"] }
+
+[dependencies.windows]
+version = "0.62"
+features = [
+    "Win32_Foundation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_NetworkManagement_WindowsFirewall",
+    "Win32_Networking_WinSock",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Console",
+    "Win32_System_EventLog",
+    "Win32_System_Ole",
+    "Win32_System_Power",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_Services",
+    "Win32_System_Shutdown",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_System_WindowsProgramming",
+]
+
+[build-dependencies]
+brotli = "8"
+flate2 = "1"
+ring = "0.17"
+winresource = "0.1"
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
+strip = true
+
+# Compressing the web files and the TLS mathematics are too slow without optimisation.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.dev.build-override]
+opt-level = 2

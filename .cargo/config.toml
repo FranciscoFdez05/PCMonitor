@@ -1,0 +1,5 @@
+# The executable must run on a PC without the Visual C++ runtime.
+[target.x86_64-pc-windows-msvc]
+# Control flow guard stops a corrupted pointer from jumping anywhere. The last option looks for
+# the libraries of Windows only in its own folder.
+rustflags = ["-C", "target-feature=+crt-static", "-C", "control-flow-guard", "-C", "link-arg=/DEPENDENTLOADFLAG:0x800"]

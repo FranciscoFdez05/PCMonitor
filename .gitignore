@@ -1,0 +1,19 @@
+bin/
+obj/
+.vs/
+artifacts/
+*.user
+TestResults/
+*.DNG
+*.dng
+target/
+fotosPC/
+
+# Secrets and data of a real PC
+*.pem
+*.key
+*.pfx
+*.log
+.env
+config.json
+.claude/
