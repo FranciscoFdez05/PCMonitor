@@ -130,3 +130,6 @@ Assert-That (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstal
 Assert-That (-not (Test-Path "$env:PUBLIC\Desktop\PCMonitor.lnk")) 'no hay icono de escritorio sin pedirlo'
 Uninstall-Monitor
 Write-Host 'Todas las pruebas han pasado.' -ForegroundColor Green
+# Any failure has already stopped the script. Without this, the step would end with the code of
+# curl, which reports a timeout when it leaves the live stream.
+exit 0
