@@ -95,7 +95,7 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Output: AnsiString;
 begin
-  if RunPowerShell('-Command "$ErrorActionPreference = ''Stop''; Get-Service PCMonitor -ErrorAction SilentlyContinue | Stop-Service -Force"', Output) <> 0 then
+  if RunPowerShell('-Command "$ErrorActionPreference = ''Stop''; if (Get-Service PCMonitor -ErrorAction SilentlyContinue) { Stop-Service PCMonitor -Force }; exit 0"', Output) <> 0 then
     Result := 'No se ha podido detener el servicio PCMonitor.' + #13#10 + String(Output);
 end;
 
