@@ -50,6 +50,10 @@ Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "pawnio"; Description: "Instalar el driver PawnIO, necesario para la temperatura de la CPU y los sensores de la placa"; GroupDescription: "Sensores:"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
+[Dirs]
+; install.ps1 may have created it before, and then it would stay behind.
+Name: "{app}"; Flags: uninsalwaysuninstall
+
 [Files]
 Source: "{#PackageDir}\*"; DestDir: "{app}"; Flags: ignoreversion
 ; The service keeps the port of this one up to date.
