@@ -21,5 +21,7 @@ export const towerLayout = {
   // Fans on the graphics card. Some cards report two of them as a single one, and those share a reading.
   graphicsFans: 3,
   // Stickers of the real case, drawn in towerStickers.js. They hide in "Calor". Use false to remove them.
-  hasStickers: true
+  hasStickers: true,
+  // Cables plugged in at the rear, down to the floor. Use false to remove them.
+  hasRearCables: true
 };

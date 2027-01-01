@@ -108,7 +108,7 @@ They are defined in `src/PCMonitor.Sensors/AlertRules.cs`. They are only evaluat
 
 It reproduces one particular build: a white Lian Li PC-O11 Dynamic with an MSI MEG CORELIQUID S360 and the radiator on the side, with three Corsair fans in front and the cooler's three MSI fans behind. There are also two fans at the top and two at the bottom. Windows cannot detect the case or where the parts are, so that arrangement is written by hand:
 
-- `js/towerLayout.js`: case size, number of top and bottom fans, radiator fans with their sensor, graphics card texts and fans, and whether the stickers are shown (`hasStickers`).
+- `js/towerLayout.js`: case size, number of top and bottom fans, radiator fans with their sensor, graphics card texts and fans, and whether the stickers (`hasStickers`) and the cables plugged in at the rear (`hasRearCables`) are shown.
 - `js/tower.js`: position, materials and lights of each part.
 - `js/towerShapes.js`: geometries and textures (grilles, blades, frames, cables, board).
 - `js/towerStickers.js`: the stickers on the real case, drawn by hand, with their position. They are hidden in heat mode so they do not cover the readings.

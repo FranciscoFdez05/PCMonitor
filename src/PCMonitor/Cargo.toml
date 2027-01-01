@@ -1,6 +1,6 @@
 [package]
 name = "pcmonitor"
-version = "1.0.0"
+version = "1.1.0"
 description = "Muestra el estado del PC en una web privada"
 authors = ["FranciscoFdez05"]
 edition = "2024"

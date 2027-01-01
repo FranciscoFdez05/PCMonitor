@@ -49,18 +49,6 @@ export function roundedBox(width, height, depth, radius = 0.05, bevel = 0.015) {
   }).translate(0, 0, bevel - depth / 2);
 }
 
-// Rows and columns of rounded slots that fill an area.
-export function slotGrid({ x, y, width, height, columns, rows, fillX = 0.5, fillY = 0.8 }) {
-  const cellWidth = width / columns;
-  const cellHeight = height / rows;
-  return Array.from({ length: columns * rows }, (_, index) => ({
-    x: x - width / 2 + (index % columns + 0.5) * cellWidth,
-    y: y - height / 2 + (Math.floor(index / columns) + 0.5) * cellHeight,
-    width: cellWidth * fillX,
-    height: cellHeight * fillY
-  }));
-}
-
 // Long slots in lines, with every other line shifted half a slot, like the grilles of the real case.
 // They run along the width, or along the height when "isUpright".
 export function staggeredSlots({ x, y, width, height, lines, count, thickness = 0.035, gap = 0.07, isUpright = false }) {
@@ -81,6 +69,20 @@ export function staggeredSlots({ x, y, width, height, lines, count, thickness = 
     }
   }
   return slots;
+}
+
+// Round holes in rows, with every other row shifted half a hole, like a honeycomb.
+export function honeycomb({ x, y, width, height, columns, rows, size }) {
+  const pitch = width / (columns + 0.5);
+  return Array.from({ length: columns * rows }, (_, index) => {
+    const row = Math.floor(index / columns);
+    return {
+      x: x - width / 2 + (index % columns + 0.5 + (row % 2) / 2) * pitch,
+      y: y - height / 2 + (row + 0.5) * height / rows,
+      width: size,
+      height: size
+    };
+  });
 }
 
 // Flat sheet with real holes: the light and the parts behind show through them.
@@ -154,6 +156,16 @@ export function cableBundle(points, count, radius, spread, segments = 40) {
       new THREE.Vector3(x + Math.cos(angle) * reach, y + Math.sin(angle) * reach * 0.6, z + Math.sin(angle) * reach)));
     return new THREE.TubeGeometry(curve, segments, radius, 7);
   }));
+}
+
+// Cable that fades out at its far end.
+export function fadingCable(points, radius) {
+  const geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((point) => new THREE.Vector3(...point))), 48, radius, 8);
+  const uvs = geometry.getAttribute("uv");
+  const tones = new Float32Array(uvs.count * 4).fill(1);
+  for (let index = 0; index < uvs.count; index++) tones[index * 4 + 3] = Math.min(1, (1 - uvs.getX(index)) / 0.25);
+  geometry.setAttribute("color", new THREE.BufferAttribute(tones, 4));
+  return geometry;
 }
 
 // Cover over the edge of a screen: thick on the left and thin on the right, with a soft step between.

@@ -6,8 +6,8 @@ import { createHeatMap, hasReading, heatColor } from "./heatMap.js";
 import { towerLayout } from "./towerLayout.js";
 import { createStickers } from "./towerStickers.js";
 import {
-  airTexture, airThreads, bladeLightTexture, boardTexture, boxes, braidTexture, brushedTexture, cableBundle, canvasTexture, combine, createReflections, fanBlades, fanFrame, haloTexture,
-  paddedFanFrame, padScrews, roundedBox, screenLip, slotGrid, slottedPanel, staggeredSlots
+  airTexture, airThreads, bladeLightTexture, boardTexture, boxes, braidTexture, brushedTexture, cableBundle, canvasTexture, combine, createReflections, fadingCable, fanBlades, fanFrame, haloTexture,
+  honeycomb, paddedFanFrame, padScrews, roundedBox, screenLip, slottedPanel, staggeredSlots
 } from "./towerShapes.js";
 
 // Seen from the side glass: rear on the left, front on the right.
@@ -33,6 +33,18 @@ const memoryY = 0.57;
 const memoryPitch = 0.1;
 const graphicsY = -0.3;
 const slotPitch = 0.203;
+// Rear wall, measured on a photo of the real one. Left and right are z, as seen from behind.
+const portOpening = { left: -0.3, right: 0.16, top: 1.3, bottom: -0.02 };
+const slotOpening = { left: -0.3, right: 0.85, top: -0.08, bottom: -1.76 };
+const slotPlateX = -caseSize.x / 2 + 0.085;
+const ventZ = -0.92;
+const supplyY = -1.02;
+const supplyPlug = { y: supplyY + 0.54, z: ventZ - 0.06 };
+// Connectors in use, as [y, z], and the video outputs in use, as z.
+const rearPlugs = { usb: [0.78, 0], fastUsb: [0.61, 0], network: [0.43, -0.06] };
+const graphicsPorts = [-0.02, 0.24, 0.5, 0.76];
+const graphicsPlugs = [0.5, 0.76];
+const graphicsPortY = 0.1;
 // Where the tray ends and the dark column of the radiator begins.
 const trayEnd = 0.47;
 // Metal front, beside the glass. The black border of the glass covers the rest up to the tray.
@@ -293,7 +305,7 @@ export function createTower(container, { onSelect }) {
     airStreams.push({ map, mesh, readFan });
   }
 
-  function addCase(hasRadiator) {
+  function addCase(hasRadiator, graphicsCount) {
     const { x, y, z } = caseSize;
     const white = material(casePaint, { roughness: 0.5 });
     const inside = material("#0a0d13", { roughness: 0.9 });
@@ -301,7 +313,6 @@ export function createTower(container, { onSelect }) {
     const steel = material("#8d97a8", { roughness: 0.35, metalness: 0.75 });
     const glassEdge = material("#0d1016", { roughness: 0.3 });
     const wall = 0.05;
-    const rearX = -x / 2;
     const backZ = -z / 2;
 
     // Floor and roof, slotted all along the main chamber. Their white edge shows around the glass.
@@ -309,10 +320,7 @@ export function createTower(container, { onSelect }) {
     const airflow = staggeredSlots({ x: 0, y: chamberZ, width: x - 0.4, height: chamberDepth - 0.4, lines: 15, count: 9 });
     for (const side of [-1, 1]) addMesh(model, slottedPanel(x, z + 0.06, wall, airflow), white, [0, side * (y - wall) / 2, 0], flat);
 
-    // Rear wall. The grille opens beside the board connectors, and it is open on both faces.
-    const rearGrille = staggeredSlots({ x: 0.8, y: 1.24, width: 0.86, height: 1.6, lines: 9, count: 3, thickness: 0.04, gap: 0.08, isUpright: true });
-    addMesh(model, slottedPanel(z - 0.03, y - wall * 2, wall, rearGrille), white, [rearX + wall / 2, 0, -0.015], [0, -Math.PI / 2, 0]);
-    addRearDetails(rearX, steel, dark, inside);
+    addRear(graphicsCount);
 
     // Second chamber: power supply and cables. The tray is open between both rows of radiator fans,
     // and beside the board it gives way to the dark column where the radiator hangs.
@@ -429,31 +437,42 @@ export function createTower(container, { onSelect }) {
     model.add(stickers);
   }
 
-  // Outside of the rear wall: board connectors, expansion slots and power supply.
-  function addRearDetails(rearX, steel, dark, inside) {
-    const plateX = rearX - 0.008;
-    const portX = rearX - 0.022;
-    addBox(model, [0.02, 1.36, 0.46], [plateX, 0.58, 0.03], dark);
-    const ports = [[1.15, 0, 0.14, 0.14]];
-    for (const y of [0.95, 0.79, 0.47, 0.32]) ports.push([y, -0.09, 0.13, 0.06], [y, 0.05, 0.13, 0.06]);
-    ports.push([0.63, -0.03, 0.05, 0.16], [0.16, -0.03, 0.12, 0.16]);
-    addMesh(model, boxes(ports.map(([y, z, height, depth]) => [[0.02, height, depth], [portX, y, z]])), steel);
-    addMesh(model, boxes(ports.map(([y, z, height, depth]) => [[0.02, height - 0.03, depth - 0.03], [portX - 0.004, y, z]])), inside);
-    const jacks = [-0.1, -0.01, 0.08].flatMap((z) => [0.05, -0.04].map((y) => new THREE.TorusGeometry(0.028, 0.01, 8, 20).rotateY(Math.PI / 2).translate(portX, y, z)));
-    addMesh(model, combine(jacks), steel);
-
-    // Slot covers, seen from inside as well: a white one and a dark one in turns, each with its screw.
-    const slotY = (index) => graphicsY + 0.1 - index * slotPitch;
+  // Rear wall, seen from outside: the grille and the connectors beside the glass, the expansion slots
+  // below them, and the column of the second chamber with its vent and the power supply.
+  function addRear(graphicsCount) {
+    const { x, y, z } = caseSize;
+    const rearX = -x / 2;
+    const wall = 0.05;
     const white = material(casePaint, { roughness: 0.5 });
-    for (const isWhite of [true, false]) {
-      const covers = Array.from({ length: 7 }, (_, index) => index).filter((index) => index % 2 === (isWhite ? 0 : 1))
-        .map((index) => slottedPanel(1.12, 0.17, 0.09, staggeredSlots({ x: 0, y: 0, width: 0.9, height: 0.13, lines: 3, count: 9, thickness: 0.028, gap: 0.035 }))
-          .rotateY(-Math.PI / 2).translate(rearX + 0.05, slotY(index), 0.38));
-      addMesh(model, combine(covers), isWhite ? white : dark);
-    }
-    addBox(model, [0.06, slotPitch * 7 + 0.1, 0.1], [rearX + 0.08, slotY(3), 1.0], white);
-    addMesh(model, combine(Array.from({ length: 7 }, (_, index) => new THREE.CylinderGeometry(0.05, 0.05, 0.06, 16)
-      .rotateZ(Math.PI / 2).translate(rearX + 0.13, slotY(index), 1.0))), dark);
+    const inside = material("#0a0d13", { roughness: 0.9 });
+    const dark = material("#161b25", { roughness: 0.45, metalness: 0.4 });
+    const steel = material("#8d97a8", { roughness: 0.35, metalness: 0.75 });
+    // Everything here is drawn facing the rear: its width runs along z.
+    const facing = [0, -Math.PI / 2, 0];
+    const screws = (places, radius, reach) => combine(places.map(([screwY, screwZ]) =>
+      new THREE.CylinderGeometry(radius, radius, reach, 18).rotateZ(Math.PI / 2).translate(rearX - reach / 2, screwY, screwZ)));
+
+    const wallZ = -0.015;
+    const grille = staggeredSlots({ x: 0.74, y: 1.13, width: 0.78, height: 1.6, lines: 9, count: 3.5, thickness: 0.036, gap: 0.07, isUpright: true });
+    const vent = staggeredSlots({ x: ventZ, y: 0.86, width: 0.56, height: 1.12, lines: 6, count: 4, thickness: 0.036, gap: 0.06, isUpright: true });
+    const openings = [portOpening, slotOpening].map(({ left, right, top, bottom }) =>
+      ({ x: (left + right) / 2, y: (top + bottom) / 2, width: right - left, height: top - bottom, radius: 0.012 }));
+    const shifted = (slots, centerZ, centerY = 0) => slots.map((slot) => ({ ...slot, x: slot.x - centerZ, y: slot.y - centerY }));
+    addMesh(model, slottedPanel(z - 0.03, y - wall * 2, wall, shifted([...grille, ...vent, ...openings], wallZ)), white, [rearX + wall / 2, 0, wallZ], facing);
+
+    // Edge of the roof folded over the wall, with a notch for each screw, and the rail at the bottom.
+    const lip = new THREE.Shape([
+      [-z / 2, 0], [-z / 2, -0.17], [-1.02, -0.17], [-0.98, -0.09], [-0.88, -0.09], [-0.84, -0.13], [-0.6, -0.13], [-0.54, -0.2], [0.2, -0.2],
+      [0.28, -0.12], [0.64, -0.12], [0.68, -0.08], [0.78, -0.08], [0.82, -0.17], [z / 2, -0.17], [z / 2, 0]
+    ].map(([px, py]) => new THREE.Vector2(px, py)));
+    addMesh(model, new THREE.ExtrudeGeometry(lip, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 2 }), white, [rearX, y / 2 - 0.006, 0], facing);
+    addBox(model, [0.035, 0.17, z], [rearX - 0.0175, 0.085 - y / 2, 0], white);
+    addMesh(model, screws([[y / 2 - 0.12, -0.93], [y / 2 - 0.11, 0.73]], 0.026, 0.012), inside);
+    addMesh(model, screws([[0.1 - y / 2, 0.72], [0.1 - y / 2, -1.2]], 0.026, 0.042), steel);
+    addMesh(model, screws([[1.87, -0.55], [1.5, -0.42], [1.46, -0.2], [1.42, 0.24], [-0.04, 0.24]], 0.024, 0.014), steel);
+
+    addRearPorts(rearX, steel, inside, facing);
+    addSlotCovers(rearX, graphicsCount, { white, dark, inside, facing });
 
     // Plate with the name of the case under the inner grille.
     const plateY = 0.14;
@@ -467,14 +486,98 @@ export function createTower(container, { onSelect }) {
     });
     addMesh(model, new THREE.PlaneGeometry(0.6, 0.22), new THREE.MeshBasicMaterial({ map: plateText, transparent: true, depthWrite: false }), [rearX + 0.073, plateY, 0.8], [0, Math.PI / 2, 0]);
 
-    const supply = { y: -0.95, z: trayZ - rearChamberDepth / 2 };
-    addMesh(model, roundedBox(0.78, 1.5, 0.03, 0.03, 0.008), dark, [plateX, supply.y, supply.z], [0, -Math.PI / 2, 0]);
-    addMesh(model, slottedPanel(0.66, 0.8, 0.02, slotGrid({ x: 0, y: 0, width: 0.6, height: 0.74, columns: 7, rows: 9, fillX: 0.7, fillY: 0.7 })), steel, [portX - 0.004, supply.y + 0.27, supply.z], [0, -Math.PI / 2, 0]);
-    addMesh(model, boxes([
-      [[0.03, 0.24, 0.32], [portX, supply.y - 0.35, supply.z - 0.1]],
-      [[0.03, 0.18, 0.12], [portX, supply.y - 0.35, supply.z + 0.2]]
-    ]), inside);
-    addMesh(model, boxes([-0.08, 0, 0.08].map((z) => [[0.03, 0.07, 0.02], [portX - 0.008, supply.y - 0.35 + (z === 0 ? 0.04 : -0.03), supply.z - 0.1 + z]])), steel);
+    // Removable cover with the vent, and the two pressed outlines under it.
+    const cover = { width: 0.76, height: 1.66, y: 0.67 };
+    addMesh(model, slottedPanel(cover.width, cover.height, 0.016, shifted(vent, ventZ, cover.y)), white, [rearX - 0.008, cover.y, ventZ], facing);
+    const outlines = [[0.56, 0.24], [0.46, 0.15]].map(([width, height]) =>
+      slottedPanel(width, height, 0.01, [{ x: 0, y: 0, width: width - 0.03, height: height - 0.03, radius: 0.02 }]));
+    addMesh(model, combine(outlines), white, [rearX - 0.02, 0.06, ventZ], facing);
+    addMesh(model, screws([[1.62, -1.12]], 0.06, 0.13), dark);
+
+    // Power supply: the cable goes in at the top and the rest is a fine mesh.
+    addMesh(model, roundedBox(0.84, 1.6, 0.03, 0.03, 0.008), white, [rearX - 0.012, supplyY, ventZ], facing);
+    addMesh(model, roundedBox(0.72, 1.48, 0.03, 0.02, 0.008), inside, [rearX - 0.018, supplyY, ventZ], facing);
+    addMesh(model, slottedPanel(0.7, 1.06, 0.012, honeycomb({ x: 0, y: 0, width: 0.64, height: 1.0, columns: 13, rows: 23, size: 0.034 })), dark, [rearX - 0.04, supplyY - 0.19, ventZ], facing);
+    addMesh(model, roundedBox(0.34, 0.26, 0.02, 0.03, 0.005), dark, [rearX - 0.04, supplyPlug.y, supplyPlug.z], facing);
+    addMesh(model, boxes([-0.08, 0, 0.08].map((pinZ) => [[0.02, 0.07, 0.02], [rearX - 0.045, supplyPlug.y + (pinZ === 0 ? 0.04 : -0.03), supplyPlug.z + pinZ]])), steel);
+    addBox(model, [0.03, 0.14, 0.1], [rearX - 0.045, supplyPlug.y, ventZ + 0.22], dark);
+    addMesh(model, screws([[supplyY + 0.7, -1.27], [supplyY - 0.55, -1.27], [supplyY - 0.76, -0.62]], 0.042, 0.06), dark);
+
+    if (towerLayout.hasRearCables) addRearCables(rearX, graphicsCount > 0);
+  }
+
+  // Connectors of the board, on a light plate sunk in the wall.
+  function addRearPorts(rearX, steel, inside, facing) {
+    const { left, right, top, bottom } = portOpening;
+    const plateX = rearX + 0.07;
+    addMesh(model, roundedBox(right - left + 0.06, top - bottom + 0.05, 0.02, 0.01, 0.003), material("#aeb5c4", { metalness: 0.35, roughness: 0.45 }), [plateX, (top + bottom) / 2, (left + right) / 2], facing);
+    // Each one is [y, z, height, depth].
+    const pairs = (rows) => rows.flatMap((portY) => [[portY, -0.15, 0.13, 0.06], [portY, 0, 0.13, 0.06]]);
+    const plain = [[1.15, -0.08, 0.15, 0.15], ...pairs([0.25])];
+    const fast = pairs([0.94, rearPlugs.usb[0], rearPlugs.fastUsb[0]]);
+    const ports = [...plain, ...fast, [rearPlugs.network[0], rearPlugs.network[1], 0.14, 0.16]];
+    addMesh(model, boxes(ports.map(([portY, portZ, height, depth]) => [[0.03, height, depth], [plateX - 0.016, portY, portZ]])), steel);
+    addMesh(model, boxes(ports.map(([portY, portZ, height, depth]) => [[0.03, height - 0.025, depth - 0.025], [plateX - 0.018, portY, portZ]])), inside);
+    addMesh(model, boxes(fast.map(([portY, portZ, height]) => [[0.03, height - 0.05, 0.014], [plateX - 0.02, portY, portZ - 0.006]])), material("#2b4fa8"));
+    const jacks = [-0.17, -0.07, 0.03].flatMap((jackZ) => [0.12, 0.04].map((jackY) => [jackY, jackZ]));
+    for (const [radius, tone, reach] of [[0.032, steel, 0.03], [0.018, inside, 0.034]]) {
+      addMesh(model, combine(jacks.map(([jackY, jackZ]) => new THREE.CylinderGeometry(radius, radius, reach, 18).rotateZ(Math.PI / 2).translate(plateX - 0.014, jackY, jackZ))), tone);
+    }
+  }
+
+  // Covers of the free slots, seen from inside as well: a white one and a dark one in turns, full of holes.
+  function addSlotCovers(rearX, graphicsCount, { white, dark, inside, facing }) {
+    const slotY = (index) => graphicsY + 0.1 - index * slotPitch;
+    const indexes = Array.from({ length: 7 }, (_, index) => index);
+    // Each graphics card takes two slots.
+    const taken = new Set(Array.from({ length: graphicsCount }, (_, index) => [index * 3, index * 3 + 1]).flat());
+    for (const isWhite of [true, false]) {
+      const covers = indexes.filter((index) => !taken.has(index) && index % 2 === (isWhite ? 0 : 1))
+        .map((index) => slottedPanel(1.12, 0.185, 0.025, honeycomb({ x: 0.03, y: 0, width: 0.92, height: 0.125, columns: 18, rows: 3, size: 0.034 }))
+          .rotateY(facing[1]).translate(slotPlateX, slotY(index), 0.38));
+      if (covers.length > 0) addMesh(model, combine(covers), isWhite ? white : dark);
+    }
+    // White frame on the side of the tray with the notch of each slot, and the shelf under the last one.
+    const { left, right, bottom } = slotOpening;
+    addBox(model, [0.03, slotOpening.top - bottom, 0.16], [slotPlateX, (slotOpening.top + bottom) / 2, left + 0.06], white);
+    addMesh(model, boxes(indexes.map((index) => [[0.012, 0.09, 0.03], [slotPlateX - 0.018, slotY(index), left + 0.11]])), inside);
+    const shelfTop = slotY(6) - 0.1;
+    addBox(model, [0.03, shelfTop - bottom + 0.04, right - left + 0.06], [slotPlateX, (shelfTop + bottom - 0.04) / 2, (left + right) / 2], white);
+
+    addBox(model, [0.06, slotPitch * 7 + 0.1, 0.1], [rearX + 0.08, slotY(3), 1.0], white);
+    addMesh(model, combine(indexes.map((index) => new THREE.CylinderGeometry(0.05, 0.05, 0.06, 16)
+      .rotateZ(Math.PI / 2).translate(rearX + 0.13, slotY(index), 1.0))), dark);
+  }
+
+  // Cables that are plugged in on the real PC: USB, network, screens and power. They drop together to
+  // the floor and fade out there.
+  function addRearCables(rearX, hasGraphics) {
+    const rubber = material("#0e1117", { roughness: 0.75 });
+    // Plug size is [height, depth, length].
+    const plugs = [
+      { place: rearPlugs.usb, size: [0.15, 0.09, 0.3] },
+      { place: rearPlugs.fastUsb, size: [0.12, 0.08, 0.2], radius: 0.02 },
+      { place: rearPlugs.network, size: [0.13, 0.14, 0.24] },
+      { place: [supplyPlug.y, supplyPlug.z], size: [0.2, 0.28, 0.26], radius: 0.042, from: -0.03 },
+      ...(hasGraphics ? graphicsPlugs.map((plugZ) => ({ place: [graphicsY + graphicsPortY, plugZ], size: [0.11, 0.22, 0.3], radius: 0.036 })) : [])
+    ];
+    addMesh(model, combine(plugs.map(({ place: [y, z], size: [height, depth, length], from = 0.05 }) =>
+      roundedBox(length, height, depth, 0.025, 0.012).translate(rearX + from - length / 2, y, z))), rubber);
+    addMesh(model, new THREE.BoxGeometry(0.012, 0.02, 0.02), new THREE.MeshBasicMaterial({ color: "#ff7a2a" }), [rearX - 0.03, rearPlugs.network[0] + 0.075, rearPlugs.network[1] - 0.04]);
+
+    const floor = -caseSize.y / 2 - 0.25;
+    const faded = material("#0e1117", { roughness: 0.75, vertexColors: true, transparent: true });
+    plugs.forEach(({ place: [y, z], size: [, , length], from = 0.05, radius = 0.028 }, index) => {
+      const start = rearX + from - length;
+      const lane = (index - (plugs.length - 1) / 2) * 0.09;
+      const bundleZ = -0.5 + lane;
+      const drop = y - floor;
+      addMesh(model, fadingCable([
+        [start + 0.03, y, z], [start - 0.12, y - 0.02, z], [start - 0.27, y - drop * 0.14, z + (bundleZ - z) * 0.25],
+        [rearX - 0.5 - index % 2 * 0.09, y - drop * 0.5, z + (bundleZ - z) * 0.75], [rearX - 0.46 - index % 3 * 0.06, floor + 0.3, bundleZ],
+        [rearX - 0.56 - lane * 0.5, floor + radius, bundleZ - 0.35], [rearX - 0.62 - lane, floor + radius, bundleZ - 1.0], [rearX - 0.5 - lane * 1.6, floor + radius, bundleZ - 1.7]
+      ], radius), faded);
+    });
   }
 
   function addCaseFans() {
@@ -805,10 +908,12 @@ export function createTower(container, { onSelect }) {
       ], 8, 0.026, 0.028, 60), cable);
     }
 
-    // Bracket with the video outputs, on the outside of the rear wall.
-    const bracketX = -caseSize.x / 2 - 0.028;
-    addMesh(model, boxes([[[0.02, 0.36, 1.12], [bracketX, y, 0.38]]]), material("#8d97a8", { metalness: 0.75, roughness: 0.35 }));
-    addMesh(model, boxes([-0.02, 0.24, 0.5, 0.76].map((z) => [[0.02, 0.07, 0.18], [bracketX - 0.006, y + 0.08, z]])), material("#0a0d13"));
+    // Dark bracket with the video outputs, sunk in the rear wall like the slot covers.
+    const bracketHoles = honeycomb({ x: 0.03, y: -0.09, width: 0.96, height: 0.14, columns: 18, rows: 3, size: 0.034 });
+    addMesh(model, slottedPanel(1.12, 0.385, 0.025, bracketHoles), material("#1b202a", { metalness: 0.5, roughness: 0.45 }), [slotPlateX, y, 0.38], [0, -Math.PI / 2, 0]);
+    for (const [size, color, metalness] of [[0, "#8d97a8", 0.75], [0.022, "#0a0d13", 0]]) {
+      addMesh(model, boxes(graphicsPorts.map((z) => [[0.02 + size / 4, 0.085 - size, 0.19 - size], [slotPlateX - 0.018, y + graphicsPortY, z]])), material(color, { metalness, roughness: 0.35 }));
+    }
 
     const fans = state.fans.filter((fan) => fan.sourceKind === "gpu" && fan.source === component.name);
     const readFan = (id) => state?.fans.find((candidate) => candidate.id === id) ?? null;
@@ -899,7 +1004,7 @@ export function createTower(container, { onSelect }) {
     state = nextState;
     clearModel();
     const ofKind = (kind) => state.components.filter((component) => component.kind === kind);
-    addCase(ofKind("cooling").length > 0);
+    addCase(ofKind("cooling").length > 0, Math.min(2, ofKind("gpu").length));
     addShadow();
     addCaseFans();
     addBoard(ofKind("board")[0]);

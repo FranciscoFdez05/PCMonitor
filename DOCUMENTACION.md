@@ -108,7 +108,7 @@ Se definen en `src/PCMonitor.Sensors/AlertRules.cs`. Solo se evalúan con la web
 
 Reproduce un montaje concreto: una Lian Li PC-O11 Dynamic blanca con una MSI MEG CORELIQUID S360 y el radiador en el lateral, con tres ventiladores Corsair delante y los tres MSI de la líquida detrás. Hay además dos ventiladores arriba y dos abajo. Windows no puede detectar la caja ni la posición de las piezas, así que esa disposición está escrita a mano:
 
-- `js/towerLayout.js`: medidas de la caja, número de ventiladores arriba y abajo, ventiladores del radiador con su sensor, textos y ventiladores de la gráfica, y si se muestran las pegatinas (`hasStickers`).
+- `js/towerLayout.js`: medidas de la caja, número de ventiladores arriba y abajo, ventiladores del radiador con su sensor, textos y ventiladores de la gráfica, y si se muestran las pegatinas (`hasStickers`) y los cables conectados detrás (`hasRearCables`).
 - `js/tower.js`: posición, materiales y luces de cada pieza.
 - `js/towerShapes.js`: geometrías y texturas (rejillas, aspas, marcos, cables, placa).
 - `js/towerStickers.js`: pegatinas de la caja real, dibujadas a mano, con su posición. Se ocultan en modo Calor para no tapar las lecturas.

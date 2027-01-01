@@ -10,7 +10,7 @@
 <h1 align="center">PCMonitor</h1>
 
 <p align="center">
-	<a href="https://github.com/FranciscoFdez05/PCMonitor/releases/latest"><img src="https://img.shields.io/badge/version-1.0.0-3DDC97" alt="Version 1.0.0" /></a>
+	<a href="https://github.com/FranciscoFdez05/PCMonitor/releases/latest"><img src="https://img.shields.io/badge/version-1.1.0-3DDC97" alt="Version 1.1.0" /></a>
 	<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
 </p>
 

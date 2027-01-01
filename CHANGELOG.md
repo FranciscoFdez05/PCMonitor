@@ -2,6 +2,17 @@
 
 Las versiones siguen el formato X.Y.Z. La más reciente va primero.
 
+## 1.1.0 - 2027-01-01
+
+### Cambiado
+
+- La parte trasera de la torre en 3D se ha rehecho a partir de una foto de la caja real. Los conectores de la placa, las ranuras de expansión, la rejilla, las salidas de vídeo de la gráfica y la fuente de alimentación tienen ahora su forma y su posición, con los tornillos y la tapa de ventilación de la segunda cámara. Antes era una versión muy simplificada.
+- Las tapas de las ranuras de expansión que ocupa la gráfica ya no se dibujan: en su lugar se ve la chapa de la tarjeta.
+
+### Añadido
+
+- Cables conectados detrás de la torre: USB, red, pantallas y corriente, que bajan juntos hasta el suelo. Son decorativos. Los de las pantallas solo aparecen si se detecta una gráfica. Quien compile el programa puede quitarlos con `hasRearCables` en `towerLayout.js`.
+
 ## 1.0.0 - 2026-12-31
 
 Primera versión.
